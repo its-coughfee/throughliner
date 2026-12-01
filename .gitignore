@@ -1,6 +1,7 @@
 *.zip
 plugin/rezip-archive/
 .throughliner/
+temp/
 INBOX/
 __pycache__/
 *.pyc

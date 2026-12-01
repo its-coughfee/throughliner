@@ -46,7 +46,7 @@ USAGE = ("usage: build_faq_site.py [--faq <file>] [--index <file>] "
 SITE_TITLE = "Throughliner FAQ"
 KOFI = "https://ko-fi.com/itscoughfee"
 SPONSORS = "https://github.com/sponsors/its-coughfee"
-REPO_URL = "https://github.com/FlintcraftTech/throughliner"
+REPO_URL = "https://github.com/its-coughfee/throughliner"
 # Written into every page this script generates, and the only pages a run
 # will delete: a file someone else put in the folder is never removed.
 GENERATOR_MARK = '<meta name="generator" content="throughliner build_faq_site">'

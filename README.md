@@ -24,7 +24,7 @@ Every project keeps a written record of *why* things are built a certain way (`S
 ### New to Claude Code?
 
 1. Open a fresh chat at [claude.ai](https://claude.ai).
-2. Paste this link: `https://github.com/FlintcraftTech/throughliner/raw/main/INSTALL.md`
+2. Paste this link: `https://github.com/its-coughfee/throughliner/raw/main/INSTALL.md`
 3. Ask Claude to **read the guide and walk you through it step by step**.
 
 The guide verifies Python, Git, the `claude` tool, and GitHub's `gh` tool before running the installation commands.
@@ -34,7 +34,7 @@ The guide verifies Python, Git, the `claude` tool, and GitHub's `gh` tool before
 Run these two commands in your terminal:
 
 ```
-claude plugin marketplace add FlintcraftTech/throughliner#stable
+claude plugin marketplace add its-coughfee/throughliner#stable
 claude plugin install throughliner@flintcraft
 ```
 
@@ -83,7 +83,7 @@ Throughliner has a [Discord server](https://discord.gg/8qmuEwTy8u). It is where 
 
 The **how-to** posts on the Discord walk you through the plugin one feature at a time, written for people who have never used a terminal. Start there before reading anything else.
 
-The [FAQ site](https://flintcrafttech.github.io/throughliner/) holds every question the plugin's own FAQ answers, one page each, with a search box across all of them.
+The [FAQ site](https://its-coughfee.github.io/throughliner/) holds every question the plugin's own FAQ answers, one page each, with a search box across all of them.
 
 ### Porting the plugin?
 

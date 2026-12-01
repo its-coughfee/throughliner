@@ -131,7 +131,7 @@ check("the index has a search box and embeds the answers as data",
       and "dig a hole" in index, index)
 check("no page loads a script or stylesheet from outside",
       "src=" not in index and "http" not in index.split("<footer>")[0]
-      .replace("https://github.com/FlintcraftTech/throughliner", ""), index)
+      .replace("https://github.com/its-coughfee/throughliner", ""), index)
 
 # 4. Markdown is converted: inline code, bold, a list with a wrapped line, a
 #    link, a fenced block; and angle brackets are escaped everywhere.

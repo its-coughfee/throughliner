@@ -667,7 +667,7 @@ def backfill_log_hashes(cwd):
 # the user's decision — one prerequisite, one route.
 UPDATE_CHECK_MARKER = os.path.join(".throughliner", "update-check")
 UPDATE_CHECK_DAYS = 7
-UPDATE_REPO = "FlintcraftTech/throughliner"
+UPDATE_REPO = "its-coughfee/throughliner"
 _CHANNEL_LINE = re.compile(r"^\s*-?\s*\**Throughliner channel:?\**\s*:?\s*([A-Za-z]+)\b",
                            re.IGNORECASE | re.MULTILINE)
 _CHANNELS = ("stable", "beta", "local")
