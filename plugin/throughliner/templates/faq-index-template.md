@@ -55,7 +55,7 @@ Quick answers about how this project's workflow works. Each question links to a 
   refusal means, the one door through it (ask again in your own words), and the
   decision log to read before blaming a rule. [faq.md](faq.md)
 - **A command says the plugin's checks aren't running — what do I check?** —
-  the opening lines every command looks for, the Python check that explains
+  the opening lines Claude is handed and you do not see, the Python check that explains
   their absence, and what tells you the fix took. [faq.md](faq.md)
 - **How do I hold work back until something else happens?** — `Blocked by:`
   and `Not before:`, what planning checks at every opening, and how several
