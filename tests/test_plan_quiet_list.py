@@ -84,27 +84,15 @@ CASES = [
      False,
      "every OTHER template is still denied — the widening is exactly the FAQ "
      "pair, and this case is what proves it did not widen further"),
-    # The plugin's version manifest, added 2026-08-16 ([scope-lock-blocks-the-rezip]).
-    # The rezip runs after a close, which has deleted the build working file, so
-    # every chat it can run in is classified as planning — and its first step is
-    # bumping the `-testN` suffix in this file. Without the permission there was
-    # no chat shape in which the rezip could run at all.
-    #
-    # The sibling case below is the guard that matters: the permission is ONE
-    # path, not the folder, so it cannot be read as opening plugin/throughliner/
-    # to planning chats.
-    (os.path.join("plugin", "throughliner", ".claude-plugin", "plugin.json"), True,
-     "the version manifest the rezip must bump"),
+    # A plugin's version manifest and a rezip archive are not on the standing
+    # list: a project that rezips declares both paths on its checklist's
+    # `Writes:` line in the cycles doc, which admits them.
+    (os.path.join("plugin", "throughliner", ".claude-plugin", "plugin.json"), False,
+     "the version manifest is admitted by a checklist's Writes line, not here"),
     (os.path.join("plugin", "throughliner", ".claude-plugin", "marketplace.json"), False,
-     "a sibling in the same folder is still denied"),
-    # The rezip archive, permitted 2026-08-29 after the archive step was denied
-    # on its first ever run. A FOLDER where the manifest above is one path —
-    # defensible because it is gitignored build output rather than part of the
-    # plugin package, which the third case here is the guard on.
+     "a sibling in the same folder is denied"),
     (os.path.join("plugin", "rezip-archive", "throughliner-v1.21.1-test1.zip"),
-     True, "a build's archived zip"),
-    (os.path.join("plugin", "rezip-archive", "throughliner-v1.21.1-test1.md"),
-     True, "the readme beside it, which is the channel post's own text"),
+     False, "a rezip archive is admitted by a checklist's Writes line, not here"),
     (os.path.join("plugin", "throughliner", "hooks", "session_start.py"), False,
      "a sibling under the plugin package is still denied"),
     ("README.md", False, "an ordinary project file is denied"),

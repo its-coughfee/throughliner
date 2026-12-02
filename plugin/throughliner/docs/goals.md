@@ -23,6 +23,8 @@ It is run in the project that keeps the task-list note. Where the project's `Tas
 
 **A run on named projects.** Where the user names one or more projects when starting the run, take up those alone: show each one's entry, its place, goals and lines, and confirm it as Step 2 does. On the user's yes rewrite only those entries, and a line under any other project the change touches, shown first.
 
+**Before any send of a run to a project the address book does not hold**, a goal, a capture saying a goal was reached or a capture asking it to hold a step, add that project's row, the name and the folder the vault walk found, in the shape `feedback-and-inbox.md`'s address-book paragraph gives, and say so in one clause naming the project and not the path. The run writes `.throughliner/address-book.md` in the project it runs in and no other.
+
 ## Step 1: Read
 
 **Read the clock first**, with the state server's `clock` tool or a shell command.
@@ -43,9 +45,9 @@ It is run in the project that keeps the task-list note. Where the project's `Tas
 
 **The message also shows every link naming the project**, read from the lines beneath each project in `goals.md`, each quoted and confirmed with the same question. A `Blocked by:` line in one project's queue naming another project's item, not already a link, is offered once as one and written on the user's yes. A waits-on link whose "until" is met, a goal reached being read from its ticked line, is asked about once: whether to remove the line. A supports link leaves only on the user's word. Where the user would hold or drop a project that supports another, say what it supports before they decide.
 
-**A goal whose test is the user's own feeling or judgement gets one plain question in the goal's own words** ("Have you gone two weeks without that fear?"), in its project's message. On the user's yes: where the run is in the goal's own project, tick the line in its `SPEC.md`; for any other project, send a capture with `send_capture` saying the user reached the goal, in their words and with the date from the clock, shown first. Where that project is not in the address book, say so and leave the yes in the session. On a no, write nothing; the goal is asked again at the next run.
+**A goal whose test is the user's own feeling or judgement gets one plain question in the goal's own words** ("Have you gone two weeks without that fear?"), in its project's message. On the user's yes: where the run is in the goal's own project, tick the line in its `SPEC.md`; for any other project, send a capture with `send_capture` saying the user reached the goal, in their words and with the date from the clock, shown first. On a no, write nothing; the goal is asked again at the next run.
 
-**A project with no `#goal` line gets a goal drafted in the user's words from the conversation.** Before a goal is sent to a project the address book does not hold, add its row, the name and the folder the vault walk found, in the shape `feedback-and-inbox.md`'s address-book paragraph gives, and say so in one clause naming the project and not the path. Then show the goal in a blockquote, and on the user's yes send it to that project as a capture with `send_capture`. The run writes `.throughliner/address-book.md` in the project it runs in and no other.
+**A project with no `#goal` line gets a goal drafted in the user's words from the conversation.** Show the goal in a blockquote, and on the user's yes send it to that project as a capture with `send_capture`.
 
 ## Step 3: Sort into two groups
 

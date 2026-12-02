@@ -36,9 +36,19 @@ li { margin-bottom: 0.4rem; }
   color: var(--text); background: var(--card);
   border: 1px solid var(--line); border-radius: 8px;
 }
-#count { color: var(--muted); font-size: 0.9rem; min-height: 1.4rem; margin-bottom: 0.8rem; }
+#searchbar {
+  position: sticky; top: 0; background: var(--bg); padding: 0.5rem 0 0.2rem;
+  border-bottom: 1px solid var(--line);
+}
+#count { color: var(--muted); font-size: 0.9rem; min-height: 1.4rem; margin-bottom: 0.4rem; }
+#count.active { color: var(--text); font-size: 1rem; font-weight: 600; }
 #questions { list-style: none; padding: 0; margin: 0; }
-#questions li { border-top: 1px solid var(--line); padding: 0.8rem 0; margin: 0; }
+#questions li {
+  border-top: 1px solid var(--line); padding: 0.8rem 0; margin: 0;
+  scroll-margin-top: 7rem;
+}
+#questions li:first-child { border-top: none; }
+#questions .why { color: var(--muted); font-size: 0.85rem; margin-left: 0.5rem; }
 #questions a { font-weight: 600; text-decoration: none; }
 #questions a:hover { text-decoration: underline; }
 #questions .blurb { display: block; color: var(--muted); font-size: 0.95rem; }

@@ -1,19 +1,14 @@
 #!/usr/bin/env python3
-"""Regression test: the gate-line lint runs only where the project has a rule gate.
+"""Regression test: the queue lint asks no project for a `Rule gate:` line,
+and checks the shape of one somebody wrote.
 
 Host-only dev artifact — not shipped in the plugin package.
 
 Run:  py tests/test_queue_lint_rule_gate_condition.py
 
-Why this exists ([rule-gate-lint-fires-in-consumer-projects]): the lint's
-check that a cleared item naming a gate-trigger path carries a `Rule gate:`
-line ran in every project, and a consumer with no rule gate wrote "not
-needed, this project defines no rule gate" into their queue to satisfy a
-demand they had never been shown. The check now runs only where the project
-root's CLAUDE.md carries the gate's heading words.
-
-Two cases, driven through the hook: a CLAUDE.md without the phrase draws no
-flag for a cleared item naming CLAUDE.md; one with it does.
+The lint once demanded the line of a cleared item naming a rule document; the
+demand is gone. A cleared item naming CLAUDE.md draws no flag, whatever the
+project's CLAUDE.md says, through the hook and through the direct lint.
 """
 
 import json
@@ -84,16 +79,14 @@ def main():
     check("a plain consumer's CLAUDE.md: no flag at all",
           out == "" or "0 flag" in out, out)
 
-    host = make_project("# CLAUDE.md\n\n- **" + post_tool_use.RULE_GATE_HEADING
-                        + ".** Four parts.\n")
+    host = make_project("# CLAUDE.md\n\n- **The rule gate — run this before "
+                        "adding any rule.** Four parts.\n")
     out = drive(host)
-    check("a CLAUDE.md carrying the rule gate: one flag fires",
-          "1 flag(s)" in out or "gate disposition" in out, out)
+    check("a CLAUDE.md carrying a rule gate: no flag either",
+          out == "" or "0 flag" in out, out)
 
-    check("the direct lint keeps the check on by default",
-          any("gate disposition" in w for w in post_tool_use.lint(QUEUE)))
-    check("the direct lint can be told the project has no gate",
-          not any("gate disposition" in w for w in post_tool_use.lint(QUEUE, gate_check=False)))
+    check("the direct lint demands no gate line",
+          not any("gate disposition" in w for w in post_tool_use.lint(QUEUE)))
 
     # --- the shape check on a line somebody wrote ([rule-gate-shape-at-keep]) ---
     print("gate-line shape, unconditioned:")
@@ -102,7 +95,7 @@ def main():
         queue = ("# QUEUE\n\n## Processed\n\n#### Reword the tick rule [reword-tick]\n"
                  "Why the work exists.\nFiles: `notes.md`\n" + gate_line + "\n\n"
                  "--- Cleared to run above this line ---\n\n## Unprocessed\n")
-        return [w for w in post_tool_use.lint(queue, gate_check=False)
+        return [w for w in post_tool_use.lint(queue)
                 if "does not open as the tick tool expects" in w]
 
     for label, line in (
@@ -123,7 +116,7 @@ def main():
                "Rule gate: probably fine\n")
     check("a mis-shaped line on a capture is flagged too",
           any("does not open as the tick tool expects" in w
-              for w in post_tool_use.lint(capture, gate_check=False)))
+              for w in post_tool_use.lint(capture)))
 
     plain = make_project("# CLAUDE.md\n\nA plain consumer project.\n")
     with open(os.path.join(plain, "QUEUE.md"), "w", encoding="utf-8",

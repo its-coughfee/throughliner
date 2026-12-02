@@ -79,11 +79,14 @@ Setup adds plain-text documentation and folders to your repository:
 
 Throughliner has a [Discord server](https://discord.gg/8qmuEwTy8u). It is where new versions are announced and where you can say so if something breaks.
 
-### New to the plugin?
+### Stuck on something?
 
-The **how-to** posts on the Discord walk you through the plugin one feature at a time, written for people who have never used a terminal. Start there before reading anything else.
+Try these in order:
 
-The [FAQ site](https://its-coughfee.github.io/throughliner/) holds every question the plugin's own FAQ answers, one page each, with a search box across all of them.
+1. **Search the [FAQ site](https://its-coughfee.github.io/throughliner/).** It holds every question the plugin's own FAQ answers, one page each, with a search box across all of them.
+2. **Ask FAQBot on the Discord.** Type `/ask` and your question, and it answers from the FAQ. It is an AI answer and may be wrong. `/ask-private` gives an answer only you see.
+3. **Ask your own Claude** inside a Throughliner session. It reads the same FAQ and can see your project.
+4. **Post in the support channel** on the Discord.
 
 ### Porting the plugin?
 

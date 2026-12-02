@@ -420,3 +420,17 @@ Type the tasks command in the project that keeps your task-list note — the one
 ## How do I give Claude a memory about me that every project reads?
 
 Claude Code's own memory is kept per project, so a fact you told Claude in one project is unknown in the next. You meet this when a fresh chat in another project asks you something you have already said elsewhere. Type the memory-setup command in any project. Claude says where the memory will live, a folder named `memory` inside the `.claude` folder in your home directory, outside every project, and hands you a prompt in a box. Paste that prompt into Claude chat, which lists what it remembers about you, then paste its reply back, or save it to a file in the project's `temp/` folder and say done. Claude groups the facts into small notes, shows you the list, and writes them on your yes; anything shaped like a password, a key, a card or bank number or a government identifier is left out, and you are told which lines. It then adds one line to your global instructions file, which the safety check asks you to approve, so every session loads the memory's index and opens a note when it bears on the conversation. Run the command again whenever chat has learned more: only what is new is added, and each fact that contradicts a note is shown to you to choose. The memory stays on this machine and Claude chat cannot read it. What tells you it worked: in a fresh chat in a different project, Claude gives a fact that only the memory holds, with no file pointed at.
+
+## How do I open a file Claude made on my phone?
+
+If your project's folder is inside an Obsidian vault that you also have on your phone, Claude can give you a link that opens the file in Obsidian there. Setup asks about it once: whether the folder is in such a vault, and what the vault is called on your phone. If you said no and have changed your mind, run `/setup` again.
+
+After that, each file Claude hands you comes with two links. The ordinary one is for the computer. The second, labelled "for use on remote control", is for your phone: tap it and a small web page passes the file's address to Obsidian, which opens the file. The file's name and location stay on your phone; the page does not send them anywhere.
+
+Three things to know:
+
+- **Give Obsidian a minute.** Your phone receives new files only while Obsidian is open on its screen. For a file Claude has just written, open Obsidian on the phone, wait about a minute, then tap the link.
+- **"Synced" is not proof.** Obsidian's own status line can read as synced before a new file has arrived. If the link opens an empty note or none, wait a little and tap again.
+- **The vault picker.** Starting Obsidian while it is already running shows its list of vaults instead of your notes. Pick your vault, or go back to the window that is already open.
+
+A file that sits outside the vault gets no phone link; Claude offers to send the file itself instead. The link has been seen working on Android; iPhone is untested.

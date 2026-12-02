@@ -37,7 +37,7 @@ metadata:
 **Hand over this prompt in one fenced block**, for the user to paste into Claude chat, and wait:
 
 ```
-Please list everything you remember about me, from your memory and from our past conversations. Write one fact per line under plain headings (for example: Who I am, Work, Projects, Preferences, Health, People, Tools). Leave nothing out, however small. Put "(unsure)" after any fact you are not certain of. Add nothing you do not actually hold, and do not summarise or group facts into paragraphs.
+Please list everything in your saved memory about me. If you are able to search our past conversations, add what you find there too; if you are not, say so in one line and list your saved memory alone. Write one fact per line under plain headings (for example: Who I am, Work, Projects, Preferences, Health, People, Tools). Leave nothing out, however small. Put "(unsure)" after any fact you are not certain of. Add nothing you do not actually hold, and do not summarise or group facts into paragraphs.
 ```
 
 Say that the reply comes back either pasted into this conversation or saved to a file in the project's `temp/` folder, with the word "done".
@@ -53,6 +53,7 @@ Say that the reply comes back either pasted into this conversation or saved to a
 3. **Write the notes on the user's yes**, then the index, `MEMORY.md`, one line per note.
 4. **Add the goals pointers.** Where the folder holding the note this project's `Task list:` line names contains `goals.md` or `strategy.md`, add one index line for each: a link to the note by its full path, a few words saying what it holds, and that it is opened when the user asks for it or the conversation is about what to work on. Neither note is copied. Where the project has no `Task list:` line, ask once where those notes are and accept "none".
 5. **Add the import line.** Where the global instructions file does not carry `@~/.claude/memory/MEMORY.md`, add it with one Edit, which the safety check puts to the user; where the file does not exist, create it holding that line. For a folder other than the default, the line names that folder's index.
+6. **Deal with an older pointer.** Once the line is in place, read the global instructions file for any other line that points at a file of facts about the user: a link or an `@` import naming a memory file other than the index. Where one is found, read the file it names, show the user that line, say whether the notes just built cover what the file holds, and ask one question: remove the older line, or keep both. On a yes to removing, remove the line with one Edit. The file it named is left where it is.
 
 ## Step 5: Run again
 

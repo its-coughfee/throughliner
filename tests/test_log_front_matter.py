@@ -10,9 +10,8 @@ Run:  py tests/test_log_front_matter.py
 Each record now carries `---` / `summary: …` / `---` above its heading. Three
 halves: every reader of a record's first line skips that block, so a record
 with front matter is read the same as one without — the digest's record
-classifier, the shape-length measurer, the port changelog's heading read,
-the backlinks script's own parser and the development project's
-rule_signals hash read; the generator writes the current month's lines into
+classifier, the port changelog's heading read and the backlinks script's
+own parser; the generator writes the current month's lines into
 index.md and each completed month's into its own file, newest first by the
 record's own date field, in the existing line shape, a record with no front
 matter indexed from its heading and a pre-split line carried over; and
@@ -37,7 +36,6 @@ for _stream in (sys.stderr, sys.stdout):
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "plugin", "throughliner", "scripts")
 SCRIPT = os.path.join(SCRIPTS, "log_backlinks.py")
-OUTER = os.path.dirname(ROOT)
 
 failures = []
 
@@ -58,8 +56,7 @@ def load(name, path):
 
 
 digest = load("digest_fm", os.path.join(SCRIPTS, "queue_digest.py"))
-measure = load("measure_fm", os.path.join(SCRIPTS, "measure_written_shape_length.py"))
-port = load("port_fm", os.path.join(SCRIPTS, "port_changelog.py"))
+port = load("port_fm", os.path.join(ROOT, "porting", "port_changelog.py"))
 backlinks = load("backlinks_fm", SCRIPT)
 
 PLAIN = "# abc1234 — build — the thing\n\nRecorded 2026-09-24 10:00.\n\nFiles touched: x.md.\n"
@@ -70,8 +67,6 @@ print("test_log_front_matter")
 # --- the readers -------------------------------------------------------------
 check("digest: record_kind reads a front-matter record as the plain one",
       digest.record_kind(FRONT) == digest.record_kind(PLAIN) == "built")
-check("measure: the summary field is not counted in the record's words",
-      measure.words(measure.strip_front_matter(FRONT)) == measure.words(PLAIN))
 
 d = tempfile.mkdtemp(prefix="front-matter-")
 os.makedirs(os.path.join(d, "LOG"))
@@ -89,25 +84,6 @@ check("backlinks: a record with no front matter splits to no fields",
 check("backlinks: the heading's hash and text are read after the block",
       backlinks.heading_of(body) == ("abc1234", "build — the thing"))
 shutil.rmtree(d, ignore_errors=True)
-
-rule_signals_path = os.path.join(OUTER, "method", "rule_signals.py")
-if os.path.isfile(rule_signals_path):
-    rs = load("rule_signals_fm", rule_signals_path)
-    d2 = tempfile.mkdtemp(prefix="front-matter-rs-")
-    path = os.path.join(d2, "record.md")
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(FRONT)
-    check("rule_signals: the heading hash is read past the front matter",
-          rs._heading_hash(path) == "abc1234", repr(rs._heading_hash(path)))
-    os.makedirs(os.path.join(d2, "LOG"))
-    with open(os.path.join(d2, "LOG", "2026-09-24-the-thing.md"), "w", encoding="utf-8") as f:
-        f.write(FRONT + "\nRule gate: not needed — a hook change.\n")
-    found = rs._log_dispositions(d2)
-    check("rule_signals: a disposition is attributed to the heading's hash past the front matter",
-          found.get("abc1234") == {"not needed"}, repr(found))
-    shutil.rmtree(d2, ignore_errors=True)
-else:
-    print("  (rule_signals.py not beside this repository — skipped)")
 
 # --- the generator -----------------------------------------------------------
 d = tempfile.mkdtemp(prefix="log-index-gen-")

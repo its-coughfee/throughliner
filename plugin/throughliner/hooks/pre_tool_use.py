@@ -855,41 +855,6 @@ def _is_research_dir(filepath: str, cwd: str) -> bool:
     return False
 
 
-def _is_retired_terms_file(filepath: str, cwd: str) -> bool:
-    """Check if a path is the project's workshop/resources/retired-terms.md.
-
-    Exempt for a structural reason, not a convenient one. The method requires a
-    session that retires a term to append it to this file. Retirement is
-    discovered DURING a build — you find out a term is retired by retiring it —
-    so it can never appear in a `Files:` list that /build computed from the work
-    items before the build started. No amount of better self-scoping can fix
-    that; the write is unschedulable by construction.
-
-    Without this, the obligation was satisfiable only in a narrow undocumented
-    window: denied during the build and anywhere in /close before the
-    working file is deleted, and working only after, by accident of ordering.
-    A session that hit the denial mid-close was told to ask the user to widen
-    scope, which is a bad trade for a bookkeeping append.
-
-    Two alternatives were weighed and lost. Stating the ordering in close.md
-    works but leaves a trap for anyone who reorders /close, and the ordering
-    that currently works is an accident rather than a design. Having /build
-    widen `Files:` whenever a run touches rule-bearing files is more machinery
-    than the problem deserves, and it guesses.
-
-    This ships to consumers, who will never have the file. Accepted knowingly:
-    a host-only branch inside a shipped hook costs more than an inert path
-    check. Matched relative to the project root, like the research exemption.
-
-    Note what is deliberately NOT swept in. SPEC.md is also outside the exempt
-    set, and correctly so — a build may edit SPEC only by naming it in
-    `Files:`, which is the whole point of the SPEC gate. It is not a second
-    instance of this problem.
-    """
-    return _normalise(filepath) == _normalise(
-        os.path.join(cwd, "workshop", "resources", "retired-terms.md"))
-
-
 def _is_tools_file(filepath: str, cwd: str) -> bool:
     """True for `TOOLS.md` at the project root.
 
@@ -1321,29 +1286,9 @@ def _is_plan_quiet_path(filepath: str, cwd: str) -> bool:
     # mandated step rather than merely inconveniencing a session. The rest of
     # templates/ stays denied.
     #
-    # CLAUDE.md is NOT here either, and that is intended behaviour rather than
-    # an oversight — recorded because the question has now been raised three
-    # times from three separate readings of this same list, and a denial with no
-    # stated reason gets re-litigated by every session that meets it.
-    #
-    # The objection runs: in the method's own repository CLAUDE.md holds the rule
-    # gate, and the gate's whole design argument is that only /plan can refuse a
-    # rule — so a planning session that admits a rule and then cannot write it
-    # has to queue the write as a build, which looks like the placement the gate
-    # rejects.
-    #
-    # It conflates deciding with writing. The gate runs at the decision step, and its
-    # output is a DISPOSITION on the queue item; the rule TEXT is written by the
-    # build that item schedules. What the gate refuses is a build deciding
-    # whether a rule may exist, never a build typing out a rule /plan already
-    # admitted. The session that settled this dispositioned fifteen rule changes
-    # at the decision step and queued every one as a build, with nothing blocked and
-    # no decision moved downstream.
-    #
-    # It is also genuinely unlike the three exceptions fixed the same day — the
-    # rezip's plugin.json, /close's README.md, and /setup's markers. Each of
-    # those was a required write with no permitted moment anywhere in the method.
-    # This write has a proper home.
+    # CLAUDE.md is NOT here either: a planning session decides a change to the
+    # project's instructions and queues the write as a build, which is where
+    # the text is written.
     # Literals written lowercase with forward slashes, matching how `rel` was
     # built above. Passing them through os.path.normcase would swap in
     # backslashes on Windows and never match — the same inversion the comment
@@ -1352,51 +1297,6 @@ def _is_plan_quiet_path(filepath: str, cwd: str) -> bool:
         "plugin/throughliner/templates/faq-template.md",
         "plugin/throughliner/templates/faq-index-template.md",
     ):
-        return True
-    # The plugin's own version manifest. HOST-ONLY BY RESIDENCE: this path exists
-    # only in the repository that develops the method, so in a consumer project
-    # the permission is a no-op — there is nothing at that path to write.
-    #
-    # It is here because the rezip has no other route. A rezip bumps the `-testN`
-    # suffix in this one file, and it runs after a close, which has already
-    # deleted the build working file — so under the standing list every chat the
-    # rezip can run in is classified as planning and its first step is denied.
-    # There was no permitted chat shape at all.
-    #
-    # ONE PATH, not the folder: a sibling under plugin/throughliner/ is still
-    # denied, so this cannot be read as opening the package to planning chats.
-    # A self-declared marker like /setup's was refused for the same reason —
-    # that is a full bypass, and this write is one field in one file.
-    #
-    # The `.replace` is load-bearing: on Windows `os.path.normcase` turns `/`
-    # into `\`, so a multi-component literal must be put back into the same
-    # forward-slash form `rel` carries or it can never match. The single-component
-    # literals above escape this because they contain no separator.
-    if rel == os.path.normcase(
-        "plugin/throughliner/.claude-plugin/plugin.json"
-    ).replace("\\", "/"):
-        return True
-    # The rezip archive. HOST-ONLY BY RESIDENCE, like the manifest above: the
-    # folder exists only in the repository that develops the method, so in a
-    # consumer project this permits nothing that exists.
-    #
-    # Same shape of failure as the manifest's, found the same way — live, on the
-    # archive step's first ever run. The rezip archives each build's zip and
-    # readme at the one moment the folder is provably the installed build, and a
-    # rezip runs after a close, so the session is classified as planning and the
-    # write is denied. There is no permitted chat shape for it either.
-    #
-    # A FOLDER here where its sibling is one path, which is a step beyond that
-    # precedent and is said plainly rather than passed off as the same move. It
-    # is defensible because `plugin/rezip-archive/` is gitignored build output
-    # rather than part of the plugin package: permitting it opens nothing under
-    # `plugin/throughliner/`, where a sibling write is still denied.
-    #
-    # SUPERSEDED WHEN [ritual-declares-writable-paths] SHIPS **and** the rezip
-    # exists as a checklist definition declaring this path — not before, or the
-    # rezip loses its only permitted route.
-    if rel.startswith(os.path.normcase("plugin/rezip-archive")
-                      .replace("\\", "/") + "/"):
         return True
     return False
 
@@ -1744,54 +1644,6 @@ METHOD_SKILLS = frozenset({
     "memory-setup", "goals",
 })
 
-# The files the method's own CLOSE obligations name. A close is required to write
-# these and a build is not, and the two phases share one working file — so
-# without this a required write had no permitted moment anywhere.
-#
-# README.md is the recorded case. The README feature-list sync rides the
-# SPEC-sync trigger, which fires at /close; /build self-scopes from the items
-# it is about to build, and no item names README.md because the obligation is a
-# consequence of several items TOGETHER. So the file could not have entered the
-# build's list by any correct application of the scoping rule, and three
-# genuinely required corrections were denied — one of them stale text about a
-# permission that had already been withdrawn.
-#
-# THE COST, stated rather than discovered: this is a second list to maintain. A
-# close obligation added later that names a new file must be added here in the
-# same build, or the identical denial recurs one file over.
-#
-# It widens a BUILD's scope not at all — the marker below is written by /close
-# and removed at its end, so during the build these paths are denied exactly as
-# they were.
-#
-# Which obligation each path serves ([retired-terms-append-refused-at-build-close]):
-#   README.md                            — the README feature-list sync, in a
-#                                          flat project whose README sits at the
-#                                          root
-#   throughliner/README.md               — the same sync in the method's own
-#                                          nested project, whose README sits in
-#                                          the inner repository, so the root
-#                                          entry never matched there
-#   method/retired-terms.md              — the close's `Retired:` line, which
-#                                          appends the retired term to the host
-#                                          register in the same move
-#   throughliner/plugin/throughliner/docs/setup.md
-#                                        — the consumer-facing row the same
-#                                          `Retired:` move adds to setup's 3b
-#                                          table where a consumer's CLAUDE.md
-#                                          could carry the term; written from
-#                                          the outer root the hook runs at, so
-#                                          it carries the inner's folder prefix
-# The last three paths exist only in the method's own development project, so a
-# consumer's close sees no change from them.
-CLOSE_PHASE_FILES = (
-    "README.md",
-    "throughliner/README.md",
-    "method/retired-terms.md",
-    "throughliner/plugin/throughliner/docs/setup.md",
-)
-
-
 def _setup_marker_present(session_id: str) -> bool:
     """True while /setup has declared itself for THIS session.
 
@@ -1873,32 +1725,6 @@ def _is_setup_close_file(filepath: str, cwd: str, session_id: str) -> bool:
     if rel in tuple(os.path.normcase(n) for n in SETUP_SCAFFOLD_FILES):
         return True
     return rel == os.path.normcase("SPEC.md") or rel.endswith("/" + os.path.normcase("SPEC.md"))
-
-
-def _is_close_phase_file(filepath: str, cwd: str, session_id: str) -> bool:
-    """True for a close-obligation file while this session's close is running.
-
-    Two conditions, and both must hold: /close has declared itself with a
-    scratchpad marker, and the path is one the method's close obligations name
-    (CLOSE_PHASE_FILES). Outside /close the marker is absent and these paths
-    are denied exactly as before, so a build's scope is unchanged.
-
-    The marker rather than a standing permission, because the hook has no other
-    way to tell a /close run from the build that preceded it — they share one working
-    file, and the build's Files list is what denies the write. This copies
-    /setup's declaration mechanism rather than inventing a second one, and it is
-    strictly narrower: /setup's marker permits everything, this one permits a
-    fixed short list.
-    """
-    if not _close_marker_present(cwd, session_id):
-        return False
-    rel = os.path.relpath(os.path.normpath(filepath), os.path.normpath(cwd))
-    rel = os.path.normcase(rel).replace("\\", "/")
-    # normcase turns "/" into "\" on Windows, so the list is brought to the same
-    # forward-slash shape as `rel` — without this only a root-level name could
-    # ever match, which is how the nested entries were first refused.
-    return rel in tuple(os.path.normcase(n).replace("\\", "/")
-                        for n in CLOSE_PHASE_FILES)
 
 
 # --- Relative time words with no source ([unfounded-time-words-stopped-once]) ---
@@ -3011,15 +2837,12 @@ def main() -> int:
              lambda: _is_method_doc(filepath, cwd, sid)),
             ("build scope: memory dir", lambda: _is_memory_dir(filepath)),
             ("research exemption", lambda: _is_research_dir(filepath, cwd)),
-            ("retired-terms file", lambda: _is_retired_terms_file(filepath, cwd)),
             ("scratchpad", lambda: _is_scratchpad_dir(filepath, cwd)),
             ("temp folder", lambda: _is_temp_dir(filepath, cwd)),
             ("plans dir", lambda: _is_plans_dir(filepath, cwd)),
             ("TOOLS.md", lambda: _is_tools_file(filepath, cwd)),
             ("MAP.md", lambda: _is_map_file(filepath, cwd)),
             ("working register", lambda: _is_working_register(filepath, cwd)),
-            ("close-phase file",
-             lambda: _is_close_phase_file(filepath, cwd, sid)),
             ("own close marker",
              lambda: _is_own_close_marker(filepath, cwd, sid)),
         ):

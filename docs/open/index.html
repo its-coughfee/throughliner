@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Open in Obsidian</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main>
+<h1>Open in Obsidian</h1>
+<p id="message">Opening the file in Obsidian…</p>
+<p><a id="go" hidden>Open in Obsidian</a></p>
+</main>
+<script>
+(function () {
+  var params = new URLSearchParams(location.hash.slice(1));
+  var vault = params.get('vault');
+  var file = params.get('file');
+  var message = document.getElementById('message');
+  var go = document.getElementById('go');
+  if (!vault || !file) {
+    message.textContent = 'This link is missing its vault or its file, so there is nothing to open.';
+    return;
+  }
+  var address = 'obsidian://open?vault=' + encodeURIComponent(vault)
+    + '&file=' + encodeURIComponent(file);
+  go.href = address;
+  go.hidden = false;
+  message.textContent = 'Opening the file in Obsidian. If nothing happens, tap the link below.';
+  location.href = address;
+})();
+</script>
+</body>
+</html>

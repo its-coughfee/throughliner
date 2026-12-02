@@ -432,14 +432,9 @@ def test_pre_tool_use_in_scope_is_silent():
     check("PreToolUse (in scope): emits nothing", out.strip() == "", out[:300])
 
 
-def test_pre_tool_use_retired_terms_is_writable():
-    """workshop/resources/retired-terms.md is writable with a build running.
-
-    The method requires a session that retires a term to append it here, and
-    retirement is discovered DURING a build — so this path can never be in a
-    `Files:` list computed before the build started. Without the exemption the
-    obligation is satisfiable only in an undocumented window at the close.
-    """
+def test_pre_tool_use_retired_terms_is_not_exempt():
+    """workshop/resources/retired-terms.md carries no exemption: with a build
+    running it is refused like any path outside the run's Files list."""
     d = _scoped_project("- allowed.md")
     target = os.path.join(d, "workshop", "resources", "retired-terms.md")
     rc, out, err = drive("pre_tool_use.py",
@@ -449,8 +444,8 @@ def test_pre_tool_use_retired_terms_is_writable():
                           "tool_input": {"file_path": target}},
                          cwd=d)
     check("PreToolUse (retired-terms): exits 0", rc == 0, err[:500])
-    check("PreToolUse (retired-terms): not denied",
-          '"permissionDecision": "deny"' not in out.replace("'", '"'), out[:300])
+    check("PreToolUse (retired-terms): denied",
+          '"permissionDecision": "deny"' in out.replace("'", '"'), out[:300])
 
 
 def test_pre_tool_use_git_safety_denies():
@@ -627,7 +622,7 @@ def main():
         test_session_start_state_lines_lead_the_payload,
         test_pre_tool_use_out_of_scope_denies,
         test_pre_tool_use_in_scope_is_silent,
-        test_pre_tool_use_retired_terms_is_writable,
+        test_pre_tool_use_retired_terms_is_not_exempt,
         test_pre_tool_use_git_safety_denies,
         test_pre_tool_use_subagent_asks,
         test_content_stamp_ignores_the_cli_in_use_marker,

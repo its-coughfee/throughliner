@@ -371,10 +371,12 @@ def _slugs_ticked_in_working_file(cwd, session_id):
     Between an item's tick and /close it is in neither the queue (the run
     removed it at the tick) nor LOG/ (/close writes the entry), so a
     citation of work built minutes earlier in the same run still drew a block
-    — a guard false-firing at the moment of highest confidence. A tick line
-    reads `- [x] <description>` under Progress, and the run's items carry
-    their slugs in the `Run:` line and per-entry lines, so any bracketed slug
-    on a ticked line or in the file at all is read as this run's own work.
+    — a guard false-firing at the moment of highest confidence. The run's
+    items are read off the lines the working file's own tools write, none of
+    which brackets a slug: the `Run:` line (`<flavor> <slug>, …`), each
+    Entries line (`- <flavor> — <slug> — <description>`) and each
+    `Depth: <slug> — …` line. Any bracketed slug in the file is read as this
+    run's own work too.
 
     Deliberately broad: over-suppressing here only quiets the guard about
     slugs this session's own working file names, which are this session's own
@@ -395,6 +397,18 @@ def _slugs_ticked_in_working_file(cwd, session_id):
         slug = match.group(1)
         if "-" in slug:
             found.add(slug)
+    slug_shape = r"[a-z0-9][a-z0-9-]*"
+    for line in text.splitlines():
+        if line.startswith("Run:"):
+            for part in line[4:].split(","):
+                words = part.split()
+                if words and re.fullmatch(slug_shape, words[-1]):
+                    found.add(words[-1])
+            continue
+        match = (re.match(r"^- \S+ — (%s) — " % slug_shape, line)
+                 or re.match(r"^Depth: (%s) — " % slug_shape, line))
+        if match:
+            found.add(match.group(1))
     return found
 
 
@@ -426,14 +440,10 @@ def _already_blocked(cwd, session_id, slug):
 
 # --- Turn length ([turn-length-check-in-stop-hook]) ---
 #
-# Every written shape is bounded against a measured median, and nothing
-# bounded a chat turn — the one text the user reads every turn. The bound is
-# 175 prose words: the 90th percentile of Claude's replies of fifteen words or
-# more across this project's three latest planning transcripts on 2026-09-23
-# (171 turns; median 66, 75th percentile 115, 90th 173, longest 288), rounded.
-# A median would send back half of all turns. Re-derived by
-# method/measure_chat_turns.py in the development project; a tunable
-# constant, revisable once seen. Prose means lines outside fenced blocks that
+# A chat turn is the one text the user reads every turn. The bound is 175
+# prose words, the 90th percentile of replies of fifteen words or more in a
+# measured sample of planning transcripts; a median would send back half of
+# all turns. A tunable constant. Prose means lines outside fenced blocks that
 # do not open with a list marker, a numbered-list marker, `>` or `#` — the
 # same exemption for structured content that [BRIEF] carries. The check
 # blocks once per session, then passes.

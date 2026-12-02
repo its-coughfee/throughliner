@@ -1813,7 +1813,44 @@ def _missing_ignore_lines(cwd):
     return missing
 
 
-ADDRESS_BOOK_ROW_RE = re.compile(r"^\|\s*[^|]+?\s*\|\s*`?[^|`]+?`?\s*\|\s*$")
+def _inner_repositories_missing_temp_ignore(cwd):
+    """The names of a nested project's inner repositories whose `.gitignore`
+    is absent or lacks `temp/`. An inner is a direct subfolder of the project
+    root holding its own `.git` and no `QUEUE.md`; a set-up project inside
+    the folder is passed over. Reported whether or not a `temp/` folder is
+    there, since the line covers one that appears later. Reads only."""
+    try:
+        names = sorted(os.listdir(cwd))
+    except OSError:
+        return []
+    missing = []
+    for name in names:
+        sub = os.path.join(cwd, name)
+        if not os.path.isdir(sub):
+            continue
+        if not os.path.exists(os.path.join(sub, ".git")):
+            continue
+        if os.path.isfile(os.path.join(sub, "QUEUE.md")):
+            continue
+        path = os.path.join(sub, ".gitignore")
+        present = set()
+        if os.path.isfile(path):
+            try:
+                # utf-8-sig, as `_missing_ignore_lines` reads: a leading
+                # byte-order mark must not hide the first line's entry.
+                with open(path, "r", encoding="utf-8-sig",
+                          errors="replace") as f:
+                    present = {line.strip().lstrip("/").rstrip("/")
+                               for line in f if line.strip()
+                               and not line.strip().startswith("#")}
+            except OSError:
+                continue
+        if "temp" not in present:
+            missing.append(name)
+    return missing
+
+
+ADDRESS_BOOK_ROW_RE =re.compile(r"^\|\s*[^|]+?\s*\|\s*`?[^|`]+?`?\s*\|\s*$")
 ADDRESS_BOOK_BULLET_RE = re.compile(r"^-\s+.+?\s+(?:—|–|-)\s+`?.+?`?\s*$")
 
 
@@ -3592,62 +3629,6 @@ def main() -> int:
                 "is not offered."
             )
 
-    # The rule-lifecycle board, when the project carries it. This surface ships;
-    # the detectors do not, because only a project that develops the method has
-    # method rules to police. A consumer project has no rule_signals.py
-    # and this stays silent — the two-doors pattern, same as any other host-only
-    # artifact. Never raises: the board is advisory and must not be able to
-    # break a session opening.
-    # The script lives at `method/rule_signals.py` since the repository
-    # cleanup, run with `py` from the outer; the two older paths stay for a
-    # project that has not moved it ([hooks-name-old-workshop-paths]). The
-    # command printed below names whichever path exists.
-    board_script = os.path.join(cwd, "method", "rule_signals.py")
-    board_command = "py method/rule_signals.py ."
-    if not os.path.isfile(board_script):
-        board_script = os.path.join(
-            cwd, "workshop", "resources", "rule_signals.py")
-        board_command = "python workshop/resources/rule_signals.py ."
-    if not os.path.isfile(board_script):
-        # Migration-window fallback: a host project whose /setup has not yet
-        # moved `resources/` into `workshop/` still keeps the board at the old
-        # root. The board is advisory, so a silent dead board is the worse
-        # failure here.
-        board_script = os.path.join(cwd, "resources", "rule_signals.py")
-        board_command = "python resources/rule_signals.py ."
-    if os.path.isfile(board_script):
-        try:
-            result = subprocess.run(
-                [sys.executable, board_script, cwd],
-                cwd=cwd, capture_output=True, text=True, timeout=30,
-                # The child writes UTF-8 deliberately; without this the parent
-                # decodes it as the console code page and every em-dash comes
-                # back mangled. Same defect the mover's console fix addressed,
-                # one layer up — there it was the write, here it is the read.
-                encoding="utf-8", errors="replace",
-            )
-            if result.returncode == 0 and result.stdout.strip():
-                firing = [
-                    ln for ln in result.stdout.splitlines() if "[FIRING]" in ln
-                ]
-                if firing:
-                    # Only the firing signals are surfaced. A quiet stage says
-                    # nothing, because the board's job is one question per
-                    # stage — is there an outstanding signal — and a recital of
-                    # four "ok"s every session is how a board becomes wallpaper.
-                    # Truncated to stay well inside the hook output cap.
-                    body = "\n".join(f"  {ln}" for ln in firing[:5])
-                    context_parts.append(
-                        "[Throughliner] Rule-lifecycle board — "
-                        f"{len(firing)} signal(s) firing:\n{body}\n"
-                        "  Each firing signal wants one capture in Unprocessed "
-                        "under the slug it names, unless an open capture with "
-                        f"that slug already exists. Run `{board_command}` "
-                        "for the full board, including the slugs."
-                    )
-        except (OSError, subprocess.SubprocessError, ValueError):
-            pass
-
     # Presence-based drift: a project is "behind" only when it's actually missing
     # files/folders the current plugin scaffolds. A higher plugin version with
     # everything present is not drift. Scope: missing files/folders only —
@@ -3696,6 +3677,13 @@ def main() -> int:
             + ", ".join(f"`{g}`" for g in ignore_gaps)
             + " — a line setup would have written for a folder that is "
             "present. Run /setup, which adds it; nothing here writes."
+        )
+    for inner in _inner_repositories_missing_temp_ignore(cwd):
+        context_parts.append(
+            f"[Throughliner] `{inner}/.gitignore` is missing `temp/` — a "
+            "line setup would have written, so that a working file placed "
+            "in that repository's temp folder is never committed with the "
+            "product. Run /setup, which adds it; nothing here writes."
         )
     stale_closes = _stale_close_markers(cwd, data.get("session_id", ""))
     if stale_closes:

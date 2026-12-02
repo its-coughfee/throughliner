@@ -104,8 +104,8 @@ proc = run(d)
 check("the generator exits clean", proc.returncode == 0, proc.stdout + proc.stderr)
 names = sorted(os.listdir(os.path.join(d, "out")))
 tree, script = "how-do-i-plant-a-tree.html", "what-is-a-script-tag-doing-here.html"
-check("an index, two question pages, a stylesheet and .nojekyll are written",
-      names == sorted([".nojekyll", "index.html", "style.css", tree, script]),
+check("an index, two question pages, a stylesheet, .nojekyll and the open folder are written",
+      names == sorted([".nojekyll", "index.html", "open", "style.css", tree, script]),
       repr(names))
 check(".nojekyll is empty", out(d, ".nojekyll") == "")
 
@@ -132,6 +132,47 @@ check("the index has a search box and embeds the answers as data",
 check("no page loads a script or stylesheet from outside",
       "src=" not in index and "http" not in index.split("<footer>")[0]
       .replace("https://github.com/its-coughfee/throughliner", ""), index)
+
+# 3a. The search shows that it worked ([faq-site-search-shows-no-sign-of-working]):
+#     title matches are ordered first, an answer-only match is labelled, the
+#     count says so when nothing matches, and Enter leaves the box and goes to
+#     the first question shown. Read from the generated text.
+data = json.loads(index.split('id="faq-data">')[1].split("</script>")[0])
+check("each embedded entry carries its question as a title to match first",
+      [e["title"] for e in data] == ["how do i plant a tree?",
+                                     "what is a <script> tag doing here?"]
+      and all(e["title"] in e["text"] for e in data), repr(data)[:300])
+check("the script orders title matches before answer-only matches",
+      "inTitle.concat(inAnswer, rest)" in index
+      and "entry.title.indexOf(w)" in index, index[-2500:])
+check("an empty box returns the original order",
+      "words.length ? inTitle.concat(inAnswer, rest) : items" in index)
+check("an answer-only match carries its label",
+      index.count('<span class="why" hidden>mentioned in the answer</span>') == 2)
+check("the count stands out while the box holds text and says when nothing matches",
+      "count.className = words.length ? 'active' : ''" in index
+      and "'No questions match'" in index
+      and "questions match'" in index, index[-2500:])
+check("Enter leaves the box and scrolls to the first question shown",
+      "event.key !== 'Enter'" in index and "box.blur()" in index
+      and "li:not([hidden])" in index and "scrollIntoView" in index)
+check("the count sits under the box in a bar that stays in view",
+      'id="searchbar"' in index and "position: sticky" in out(d, "style.css"))
+
+# 3b. The go-between page ([obsidian-phone-link-for-handed-over-files]) is
+#     written, builds only an obsidian://open address, and is kept out of
+#     search engines.
+opener = out(d, os.path.join("open", "index.html"))
+check("open/index.html is written and marked noindex",
+      '<meta name="robots" content="noindex">' in opener, opener[:400])
+check("it builds an obsidian://open address from the part after #",
+      "location.hash" in opener
+      and "'obsidian://open?vault=' + encodeURIComponent(vault)" in opener
+      and "'&file=' + encodeURIComponent(file)" in opener, opener)
+check("it builds no other kind of address",
+      opener.count("://") == 1 and "http" not in opener, opener)
+check("it shows a link to tap as well as redirecting",
+      "go.href = address" in opener and "location.href = address" in opener)
 
 # 4. Markdown is converted: inline code, bold, a list with a wrapped line, a
 #    link, a fenced block; and angle brackets are escaped everywhere.

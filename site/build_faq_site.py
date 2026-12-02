@@ -9,7 +9,8 @@ Reads `plugin/throughliner/templates/faq-template.md` for the answers and
 `faq-index-template.md` for each question's one-line summary, and writes a
 small static site into `docs/`, which GitHub Pages serves from the default
 branch: `index.html` with every question and a search box, one page per
-question, one stylesheet and an empty `.nojekyll`. A run deletes the pages of
+question, one stylesheet, an empty `.nojekyll`, and `open/index.html`, the
+go-between page that opens a file in Obsidian from an ordinary web link. A run deletes the pages of
 questions that no longer exist; it deletes only pages this script wrote.
 
 Standard library only. The search runs in the page over the questions and
@@ -89,9 +90,19 @@ li { margin-bottom: 0.4rem; }
   color: var(--text); background: var(--card);
   border: 1px solid var(--line); border-radius: 8px;
 }
-#count { color: var(--muted); font-size: 0.9rem; min-height: 1.4rem; margin-bottom: 0.8rem; }
+#searchbar {
+  position: sticky; top: 0; background: var(--bg); padding: 0.5rem 0 0.2rem;
+  border-bottom: 1px solid var(--line);
+}
+#count { color: var(--muted); font-size: 0.9rem; min-height: 1.4rem; margin-bottom: 0.4rem; }
+#count.active { color: var(--text); font-size: 1rem; font-weight: 600; }
 #questions { list-style: none; padding: 0; margin: 0; }
-#questions li { border-top: 1px solid var(--line); padding: 0.8rem 0; margin: 0; }
+#questions li {
+  border-top: 1px solid var(--line); padding: 0.8rem 0; margin: 0;
+  scroll-margin-top: 7rem;
+}
+#questions li:first-child { border-top: none; }
+#questions .why { color: var(--muted); font-size: 0.85rem; margin-left: 0.5rem; }
 #questions a { font-weight: 600; text-decoration: none; }
 #questions a:hover { text-decoration: underline; }
 #questions .blurb { display: block; color: var(--muted); font-size: 0.95rem; }
@@ -106,23 +117,86 @@ SEARCH_SCRIPT = """
   var data = JSON.parse(document.getElementById('faq-data').textContent);
   var box = document.getElementById('search');
   var count = document.getElementById('count');
-  var items = document.querySelectorAll('#questions li');
+  var list = document.getElementById('questions');
+  // The questions in their original order, which an empty box returns to.
+  var items = Array.prototype.slice.call(list.children);
   function filter() {
     var words = box.value.toLowerCase().split(/\\s+/).filter(Boolean);
-    var shown = 0;
+    var inTitle = [], inAnswer = [], rest = [];
     for (var i = 0; i < items.length; i++) {
-      var text = data[i].text;
-      var hit = words.every(function (w) { return text.indexOf(w) !== -1; });
+      var entry = data[i];
+      var hit = words.every(function (w) { return entry.text.indexOf(w) !== -1; });
+      var titleHit = words.every(function (w) { return entry.title.indexOf(w) !== -1; });
       items[i].hidden = !hit;
-      if (hit) { shown++; }
+      // Says why a question is listed when the words are only in its answer.
+      items[i].querySelector('.why').hidden = !(words.length && hit && !titleHit);
+      (hit ? (titleHit ? inTitle : inAnswer) : rest).push(items[i]);
     }
-    count.textContent = words.length
-      ? shown + ' of ' + items.length + ' questions match'
-      : items.length + ' questions';
+    // Title matches first, then answer-only matches, each in original order.
+    var order = words.length ? inTitle.concat(inAnswer, rest) : items;
+    for (var j = 0; j < order.length; j++) { list.appendChild(order[j]); }
+    var shown = inTitle.length + inAnswer.length;
+    count.className = words.length ? 'active' : '';
+    count.textContent = !words.length
+      ? items.length + ' questions'
+      : shown
+        ? shown + ' of ' + items.length + ' questions match'
+        : 'No questions match';
   }
   box.addEventListener('input', filter);
+  // Enter leaves the box, which closes a phone's keyboard, and goes to the
+  // first question shown.
+  box.addEventListener('keydown', function (event) {
+    if (event.key !== 'Enter') { return; }
+    event.preventDefault();
+    box.blur();
+    var first = list.querySelector('li:not([hidden])');
+    if (first) { first.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  });
   filter();
 })();
+"""
+
+# The go-between page: an ordinary web link ends in `#vault=…&file=…`, and
+# this page turns that into an `obsidian://open` address, which a phone's
+# chat app will not open directly. The part after `#` never reaches the
+# server. It builds no other kind of address and carries no names or paths.
+OPEN_PAGE = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Open in Obsidian</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main>
+<h1>Open in Obsidian</h1>
+<p id="message">Opening the file in Obsidian…</p>
+<p><a id="go" hidden>Open in Obsidian</a></p>
+</main>
+<script>
+(function () {
+  var params = new URLSearchParams(location.hash.slice(1));
+  var vault = params.get('vault');
+  var file = params.get('file');
+  var message = document.getElementById('message');
+  var go = document.getElementById('go');
+  if (!vault || !file) {
+    message.textContent = 'This link is missing its vault or its file, so there is nothing to open.';
+    return;
+  }
+  var address = 'obsidian://open?vault=' + encodeURIComponent(vault)
+    + '&file=' + encodeURIComponent(file);
+  go.href = address;
+  go.hidden = false;
+  message.textContent = 'Opening the file in Obsidian. If nothing happens, tap the link below.';
+  location.href = address;
+})();
+</script>
+</body>
+</html>
 """
 
 
@@ -361,10 +435,12 @@ def build(faq_path, index_path, manifest_path, out_dir):
                 "<h1>%s</h1>\n%s" % (inline(question), to_html(answer)))
         pages[name] = page("%s — %s" % (question, SITE_TITLE), body, version)
         blurb = blurbs.get(question, "")
-        rows.append('<li><a href="%s">%s</a>%s</li>' % (
+        rows.append('<li><a href="%s">%s</a>'
+                    '<span class="why" hidden>mentioned in the answer</span>%s</li>' % (
             name, inline(question),
             '<span class="blurb">%s</span>' % inline(blurb) if blurb else ""))
-        data.append({"text": (question + " " + blurb + " " + plain(answer)).lower()})
+        data.append({"title": plain(question),
+                     "text": (question + " " + blurb + " " + plain(answer)).lower()})
 
     # `</` inside the embedded JSON would end the script element early.
     embedded = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
@@ -373,9 +449,11 @@ def build(faq_path, index_path, manifest_path, out_dir):
         '<p class="lead">How Throughliner works, one question at a time. '
         'Throughliner is a Claude Code plugin for no-code developers: '
         '<a href="%s">the plugin on GitHub</a>.</p>\n'
+        '<div id="searchbar">\n'
         '<input id="search" type="search" placeholder="Search the questions '
         'and answers" aria-label="Search the questions and answers" autofocus>\n'
         '<div id="count" aria-live="polite"></div>\n'
+        '</div>\n'
         '<ul id="questions">\n%s\n</ul>'
         % (SITE_TITLE, REPO_URL, "\n".join(rows)))
     scripts = ('<script type="application/json" id="faq-data">%s</script>\n'
@@ -402,6 +480,8 @@ def build(faq_path, index_path, manifest_path, out_dir):
         write(os.path.join(out_dir, name), text)
     write(os.path.join(out_dir, "style.css"), STYLESHEET)
     write(os.path.join(out_dir, ".nojekyll"), "")
+    os.makedirs(os.path.join(out_dir, "open"), exist_ok=True)
+    write(os.path.join(out_dir, "open", "index.html"), OPEN_PAGE)
     return len(entries), removed, version
 
 

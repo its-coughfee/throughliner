@@ -511,12 +511,13 @@ GATED = CLEAN.replace(
     "Changes: `plugin/throughliner/docs/plan.md` — reword a rule.")
 
 
-def test_cleared_rule_path_item_without_gate_line_is_flagged():
+def test_cleared_rule_path_item_without_gate_line_is_not_flagged():
+    """No project is asked for a `Rule gate:` line: the check that demanded
+    one served the plugin's own development project and was removed."""
     lint = load_lint()
-    warnings = lint(GATED)
-    hit = any("no gate disposition" in w for w in warnings)
-    check("a cleared rule-path item with no gate line is flagged", hit,
-          f"got: {warnings}")
+    warnings = [w for w in lint(GATED) if "gate disposition" in w]
+    check("a cleared rule-path item with no gate line is not flagged",
+          not warnings, f"got: {warnings}")
 
 
 def test_cleared_rule_path_item_with_gate_line_is_not_flagged():
@@ -813,7 +814,7 @@ if __name__ == "__main__":
     test_growth_reports_a_delta_per_edited_item()
     test_duplicate_gate_lines_are_flagged()
     test_single_or_absent_gate_line_is_not_flagged()
-    test_cleared_rule_path_item_without_gate_line_is_flagged()
+    test_cleared_rule_path_item_without_gate_line_is_not_flagged()
     test_cleared_rule_path_item_with_gate_line_is_not_flagged()
     test_held_rule_path_item_is_not_asked_for_a_gate_line()
     test_non_rule_path_item_without_gate_line_is_not_flagged()

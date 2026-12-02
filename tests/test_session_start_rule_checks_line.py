@@ -1,18 +1,14 @@
 #!/usr/bin/env python3
-"""The rule-checks board line names the path the script actually lives at.
+"""The opening runs no rule-checks script and prints no board line.
 
 Host-only dev artifact — not shipped in the plugin package.
 
 Run:  py tests/test_session_start_rule_checks_line.py
 
-Why this exists ([hooks-name-old-workshop-paths]): the opening printed
-`python workshop/resources/rule_signals.py .` after the repository cleanup
-had moved the script to `method/rule_signals.py`, run with `py` from the
-outer. The hook now prints the command for whichever path exists, and nothing
-where neither does.
-
-The board script is a stub that prints one firing line, so the case reads the
-command the hook composed rather than running the real checks.
+The plugin once looked for a project's own `rule_signals.py` and printed a
+board from it; that branch served one project and was removed. A script by
+that name in a project is the project's own business: the opening neither
+runs it nor mentions it.
 """
 
 import json
@@ -65,25 +61,14 @@ def opening(cwd):
 def main():
     print("test_session_start_rule_checks_line")
 
-    d = project("method/rule_signals.py")
-    out = opening(d)
-    check("with method/rule_signals.py present the line names the py command",
-          "py method/rule_signals.py ." in out, out[-600:])
-    check("the old workshop command is not printed",
-          "workshop/resources/rule_signals.py" not in out, out[-600:])
-    shutil.rmtree(d, ignore_errors=True)
-
-    d = project("workshop/resources/rule_signals.py")
-    out = opening(d)
-    check("with only the old path present the old command is printed",
-          "python workshop/resources/rule_signals.py ." in out, out[-600:])
-    shutil.rmtree(d, ignore_errors=True)
-
-    d = project()
-    out = opening(d)
-    check("with neither path present no board line is printed",
-          "Rule-lifecycle board" not in out, out[-600:])
-    shutil.rmtree(d, ignore_errors=True)
+    for rel in ("method/rule_signals.py", "workshop/resources/rule_signals.py",
+                None):
+        d = project(rel)
+        out = opening(d)
+        check("no board line with %s" % (rel or "no script"),
+              "Rule-lifecycle board" not in out and "example-slug" not in out,
+              out[-600:])
+        shutil.rmtree(d, ignore_errors=True)
 
     if _failures:
         print(f"\n{len(_failures)} FAILURE(S)")

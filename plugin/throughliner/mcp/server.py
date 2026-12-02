@@ -26,11 +26,9 @@ append goes through `scripts/reorder_queue.py`'s own append path. That is what
 keeps the server's answers and the session opening's answers the same answer
 rather than two implementations that drift.
 
-**Registration is project-scoped.** This file travels inside the plugin package
-but nothing in the package registers it; the registration is a `.mcp.json` at
-the development project's own root, so slice one reaches that project only. To
-consumers it is an inert passenger until it is promoted, which is a separate
-decision and a separate build.
+**Registration travels with the plugin.** Claude Code connects the server when
+the plugin is installed, with no per-project dialog; a session in which it is
+not running falls back to the scripts the tools themselves call.
 
 Standard library only, like every script in this project — it runs on machines
 whose interpreters nobody here controls.
@@ -353,9 +351,7 @@ def tool_host_currency(_arguments):
 
     source = os.path.join(root, "plugin", "throughliner")
     if not os.path.isdir(source):
-        # A nested project keeps the product one level down; the same lookup
-        # rule_signals.py's inner_root() performs, copied rather than imported
-        # since the server runs standalone from the plugin folder.
+        # A nested project keeps the product one level down.
         inner = _inner_root(root)
         if inner is not None:
             source = os.path.join(inner, "plugin", "throughliner")
@@ -416,6 +412,77 @@ def tool_clock(_arguments):
                                 now.strftime("%A"),
                                 now.strftime("%H:%M"),
                                 zone)
+
+
+# The go-between page the FAQ site's generator writes: an ordinary web link
+# ending `#vault=…&file=…`, which the page turns into an Obsidian address. A
+# phone's chat app opens a web link and refuses an `obsidian://` one.
+OBSIDIAN_OPEN_PAGE = "https://its-coughfee.github.io/throughliner/open/"
+OBSIDIAN_VAULT_LINE_RE = re.compile(
+    r"^\s*(?:[-*]\s+)?\*{0,2}Obsidian vault:\*{0,2}\s*(.+?)\s*$", re.MULTILINE)
+
+
+def tool_obsidian_link(arguments):
+    """The web link that opens one file in Obsidian on the user's phone.
+
+    The vault's name comes from the project CLAUDE.md's `Obsidian vault:`
+    line, which setup writes; the vault's root is the nearest folder at or
+    above the project that holds `.obsidian`. The file's path from that root
+    goes after the `#`, so it never reaches the server. Refuses, saying
+    which: no path, no such line, no `.obsidian` folder above the project, a
+    file outside the vault. The file need not exist yet.
+    """
+    import urllib.parse
+
+    raw = str(arguments.get("path") or "").strip()
+    if not raw:
+        return "Refused: give the file's path, relative to the project " \
+               "folder or absolute."
+    root = project_root()
+    try:
+        with open(os.path.join(root, "CLAUDE.md"), "r", encoding="utf-8",
+                  errors="replace") as f:
+            claude = f.read()
+    except OSError:
+        claude = ""
+    match = OBSIDIAN_VAULT_LINE_RE.search(claude)
+    vault_name = match.group(1).strip().strip("`").strip() if match else ""
+    if not vault_name:
+        return ("Refused: this project's CLAUDE.md carries no `Obsidian "
+                "vault:` line, so no phone link is made. Running setup again "
+                "asks the question that writes it. Hand the file over by its "
+                "plain link, and offer a file card.")
+
+    vault_root, folder = None, root
+    while True:
+        if os.path.isdir(os.path.join(folder, ".obsidian")):
+            vault_root = folder
+            break
+        parent = os.path.dirname(folder)
+        if parent == folder:
+            break
+        folder = parent
+    if vault_root is None:
+        return ("Refused: no folder at or above this project holds "
+                "`.obsidian`, so the vault's root cannot be found and no "
+                "phone link is made. Hand the file over by its plain link, "
+                "and offer a file card.")
+
+    target = os.path.abspath(raw if os.path.isabs(raw)
+                             else os.path.join(root, raw))
+    try:
+        rel = os.path.relpath(target, vault_root)
+    except ValueError:      # another drive on Windows
+        rel = ".."
+    if rel == ".." or rel.startswith(".." + os.sep) or os.path.isabs(rel):
+        return ("Refused: that file is outside the Obsidian vault, so "
+                "Obsidian on the phone does not have it. Hand it over by its "
+                "plain link, and offer a file card.")
+    rel = rel.replace(os.sep, "/")
+    return "%s#vault=%s&file=%s" % (
+        OBSIDIAN_OPEN_PAGE,
+        urllib.parse.quote(vault_name, safe=""),
+        urllib.parse.quote(rel, safe=""))
 
 
 def keep_open_marker_path(root, session_id):
@@ -3166,6 +3233,30 @@ TOOLS = [
         "handler": tool_clock,
     },
     {
+        "name": "obsidian_link",
+        "description":
+            "The web link that opens one file in Obsidian on the user's "
+            "phone, for a project whose CLAUDE.md carries an `Obsidian "
+            "vault:` line. Give the file's path; the answer is the finished "
+            "link, to be written after the file's plain link and labelled "
+            "for use on remote control. Refuses, saying which: a project "
+            "with no such line, no `.obsidian` folder at or above the "
+            "project, or a file outside the vault — in each case hand the "
+            "file over by its plain link alone and offer a file card.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "description": "The file's path, relative to the project "
+                                   "folder or absolute.",
+                },
+            },
+            "required": ["path"],
+        },
+        "handler": tool_obsidian_link,
+    },
+    {
         "name": "keep_open_mark",
         "description":
             "Write this session's keep-open marker into the project's "
@@ -3955,20 +4046,13 @@ TOOLS = [
     },
 ]
 
-# Tools that exist for the development project alone and are kept out of the
-# advertised set ([mcp-server-promotion]). Empty today: every tool that ships
-# serves a consumer project. A host-only tool built later — the Discord send
-# among them — is named here, and `_advertised_tools` leaves it out.
-HOST_ONLY_TOOLS = ()
-
 _DECLARED_ARGUMENTS = {
     tool["name"]: set((tool.get("inputSchema") or {}).get("properties") or {})
     for tool in TOOLS}
-HANDLERS = {tool["name"]: tool["handler"] for tool in TOOLS
-            if tool["name"] not in HOST_ONLY_TOOLS}
+HANDLERS = {tool["name"]: tool["handler"] for tool in TOOLS}
 
 # Tools that never read the queue, so a conflicted queue does not stop them.
-QUEUE_FREE_TOOLS = ("clock", "host_currency", "cycles_state",
+QUEUE_FREE_TOOLS = ("clock", "obsidian_link", "host_currency", "cycles_state",
                     "append_sent_line", "send_capture", "append_tail")
 CONFLICT_MARKER_RE = re.compile(r"^(<<<<<<< |>>>>>>> )")
 
@@ -3996,7 +4080,7 @@ def _conflicted_queue(tool_name):
 
 def _advertised_tools():
     return [{k: v for k, v in tool.items() if k != "handler"}
-            for tool in TOOLS if tool["name"] not in HOST_ONLY_TOOLS]
+            for tool in TOOLS]
 
 
 def _not_set_up():

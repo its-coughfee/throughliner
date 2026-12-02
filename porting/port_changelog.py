@@ -11,10 +11,9 @@ ships.
 
 **The ship boundary is a folder, which is what makes this derivable rather than
 hand-written.** Everything under `plugin/throughliner/` ships; everything else
-belongs to the development project. A large share of that project's work is
-explicitly host-only — release checklists, the rule gate, the compliance checklist
-— so a porter following the session records blind would try to port things that
-were never meant to leave.
+belongs to the development project, whose own process work never ships, so a
+porter following the session records blind would try to port things that were
+never meant to leave.
 
 ## Three limits it states about itself, printed in its own header
 
@@ -51,7 +50,7 @@ changelog never mentioned.
 Per this project's scripting constraints. `git` is invoked as a subprocess with
 the encoding named explicitly, which this project has been bitten by omitting.
 
-    py plugin/throughliner/scripts/port_changelog.py . --from v1.20.0 --to v1.21.0
+    py porting/port_changelog.py . --from v1.20.0 --to v1.21.0
 """
 
 import argparse
@@ -60,9 +59,8 @@ import re
 import subprocess
 import sys
 
-# Copied from reorder_queue.py, which is the canonical copy. The duplication is
-# deliberate: these scripts run standalone from a copied plugin cache and cannot
-# import a shared module, which is also why a shared module was rejected.
+# Copied from the plugin's reorder_queue.py, which is the canonical copy: this
+# script runs standalone and imports no shared module.
 for _stream in (sys.stderr, sys.stdout):
     try:
         _stream.reconfigure(encoding='utf-8', errors='replace')

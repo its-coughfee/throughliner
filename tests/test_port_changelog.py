@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression tests for plugin/throughliner/scripts/port_changelog.py.
+"""Regression tests for porting/port_changelog.py.
 
 Host-only dev artifact — not shipped in the plugin package.
 
@@ -31,8 +31,7 @@ for _stream in (sys.stderr, sys.stdout):
         pass
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SCRIPT = os.path.join(ROOT, "plugin", "throughliner", "scripts",
-                      "port_changelog.py")
+SCRIPT = os.path.join(ROOT, "porting", "port_changelog.py")
 
 _spec = importlib.util.spec_from_file_location("port_changelog", SCRIPT)
 changelog = importlib.util.module_from_spec(_spec)

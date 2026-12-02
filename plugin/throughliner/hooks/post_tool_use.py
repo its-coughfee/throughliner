@@ -820,23 +820,8 @@ def _check_quote_claim_without_quote(blocks, warnings):
 
 RULE_GATE_LINE = re.compile(r"^\*{0,2}Rule gate:?\*{0,2}\s", re.IGNORECASE)
 
-# The rule gate's own trigger-path set, as enumerated in the host CLAUDE.md.
-# Literal substrings, matched against an item's whole block: an item whose
-# work touches any of these is authoring or amending a method rule. The
-# `resources/` entries are written unprefixed deliberately — as substrings they
-# match the `workshop/resources/` form these files moved to as well as the old
-# root path, so a project mid-migration is covered from both sides.
-GATE_TRIGGER_PATHS = (
-    "plugin/throughliner/docs/",
-    "resources/self-authoring-rules.md",
-    "resources/rule-maintenance.md",
-    "resources/method-compliance-audit-checklist.md",
-    "CLAUDE.md",
-)
-
-
 # The lines that name what an item's build changes. Only these are read by the
-# two path-scoped checks below — a path mentioned in rationale prose is not a
+# path-scoped check below — a path mentioned in rationale prose is not a
 # claim that the build touches it, and matching the whole block would flag
 # every item that merely discusses the queue or a doc.
 FILES_LINE = re.compile(r"^\*{0,2}(Files|Changes):?\*{0,2}\s", re.IGNORECASE)
@@ -926,60 +911,6 @@ def _check_gate_line_shape(blocks, warnings):
                 "opens with one of `slips <n> — amends <rule>; out: <what>`, "
                 "`run — <what>` or `not needed — <why>`."
             )
-
-
-# The words the rule gate's heading carries in a project that HAS one — this
-# project's hand-written CLAUDE.md and the shipped self-hosting block alike. A
-# plain consumer's CLAUDE.md carries no gate, and the gate-line check below is
-# a demand for a line whose meaning they were never shown
-# ([rule-gate-lint-fires-in-consumer-projects]).
-RULE_GATE_HEADING = "The rule gate — run this before adding any rule"
-
-
-def _project_has_rule_gate(root: str) -> bool:
-    """True where the project root's CLAUDE.md carries the rule gate."""
-    if not root:
-        return False
-    try:
-        with open(os.path.join(root, "CLAUDE.md"), "r", encoding="utf-8",
-                  errors="replace") as f:
-            return RULE_GATE_HEADING in f.read()
-    except OSError:
-        return False
-
-
-def _check_cleared_gate_disposition(annotated, blocks, warnings):
-    """Check 10: a cleared rule-touching item carries a gate disposition.
-
-    The gate's site is planning's decision step, and /build only transcribes —
-    so an item that names a gate-trigger path and clears with no `Rule gate:`
-    line sends a build into a halt the decision step should have prevented.
-    Scoped to cleared items only: held work and captures are not yet through
-    the decision step.
-
-    Runs only where the project's CLAUDE.md carries the rule gate (see
-    `lint`'s `gate_check`); the bold-label and duplicate-label checks on a line
-    somebody wrote stay unconditioned.
-    """
-    marker_idx = next(
-        (i for i, line, _h2, _ih in annotated if line == CLEARED_MARKER), None
-    )
-    if marker_idx is None:
-        return
-    for b in blocks:
-        if b["section"] != "Processed" or b["idx"] > marker_idx:
-            continue
-        files = _files_text(b)
-        if not any(p in files for p in GATE_TRIGGER_PATHS):
-            continue
-        if any(RULE_GATE_LINE.match(l) for l in b["lines"][1:]):
-            continue
-        warnings.append(
-            f"line {b['idx'] + 1}: [{_block_slug(b)}] — rule-touching item "
-            "cleared with no gate disposition. Its work names a rule-gate "
-            "trigger path, so the keep-step owes it a 'Rule gate:' line; "
-            "without one the build halts rather than composing a disposition."
-        )
 
 
 def _check_cleared_names_queue(annotated, blocks, warnings):
@@ -1322,10 +1253,14 @@ def _slugs_ticked_in_working_file(cwd: str, session_id: str) -> set:
     Between an item's tick and /close it is in neither the queue (the run
     removed it at the tick) nor LOG/ (/close writes the entry), so a held
     item naming it as its blocker drew the missing-blocker flag after every
-    shell command for the rest of the run. Any bracketed slug in the file is
-    read as this run's own work, the same broad read stop.py makes; copied
-    rather than imported, since the hooks run standalone from the plugin
-    cache. A missing or unreadable working file returns an empty set.
+    shell command for the rest of the run. The run's items are read off the
+    lines the working file's own tools write, none of which brackets a slug:
+    the `Run:` line (`<flavor> <slug>, …`), each Entries line
+    (`- <flavor> — <slug> — <description>`) and each `Depth: <slug> — …`
+    line. Any bracketed slug in the file is read as this run's own work too,
+    the same broad read stop.py makes; copied rather than imported, since the
+    hooks run standalone. A missing or unreadable working file returns an
+    empty set.
     """
     if not session_id:
         return set()
@@ -1340,16 +1275,26 @@ def _slugs_ticked_in_working_file(cwd: str, session_id: str) -> set:
         slug = match.group(1)
         if "-" in slug:
             found.add(slug)
+    slug_shape = r"[a-z0-9][a-z0-9-]*"
+    for line in text.splitlines():
+        if line.startswith("Run:"):
+            for part in line[4:].split(","):
+                words = part.split()
+                if words and re.fullmatch(slug_shape, words[-1]):
+                    found.add(words[-1])
+            continue
+        match = (re.match(r"^- \S+ — (%s) — " % slug_shape, line)
+                 or re.match(r"^Depth: (%s) — " % slug_shape, line))
+        if match:
+            found.add(match.group(1))
     return found
 
 
-def lint(content: str, gate_check: bool = True,
+def lint(content: str,
          unassigned_default=None, in_flight=None, shared: bool = False) -> list[str]:
     """Every structure check over a queue's text.
 
-    `gate_check` is whether the cleared-item gate-disposition check runs —
-    `_lint_queue` passes what `_project_has_rule_gate` read off the project's
-    CLAUDE.md; a direct caller keeps the check on. `in_flight` is the set of
+    `in_flight` is the set of
     slugs this session's build working file names, for which the
     missing-blocker check says nothing. `unassigned_default` is
     the name `_read_unassigned_default` read off the same file, or None, and
@@ -1376,8 +1321,6 @@ def lint(content: str, gate_check: bool = True,
     _check_duplicate_gate_lines(blocks, warnings)
     _check_bolded_gate_label(annotated, warnings)
     _check_gate_line_shape(blocks, warnings)
-    if gate_check:
-        _check_cleared_gate_disposition(annotated, blocks, warnings)
     _check_cleared_names_queue(annotated, blocks, warnings)
     return warnings
 
@@ -1913,11 +1856,10 @@ def _lint_queue(queue_path: str, with_growth: bool = True,
         return 0
 
     cwd = os.path.dirname(queue_path) or "."
-    gate_check = _project_has_rule_gate(cwd)
     baseline_content, baseline_kind = _baseline_queue(cwd)
 
     sections = []
-    warnings = lint(content, gate_check=gate_check,
+    warnings = lint(content,
                     unassigned_default=_read_unassigned_default(cwd),
                     # A goal's slug resolves in SPEC, not the queue: read
                     # with the run's own ticked slugs as not missing.
